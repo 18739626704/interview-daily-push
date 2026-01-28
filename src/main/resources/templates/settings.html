@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('系统设置')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: sidebar('settings')}"></nav>
+    
+    <div class="main-content">
+        <div th:replace="~{fragments/layout :: topbar('系统设置')}"></div>
+        
+        <div class="row">
+            <div class="col-lg-8">
+                <!-- 已配置的SMTP列表 -->
+                <div class="card mb-4">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-envelope me-2"></i>邮件服务器配置 (SMTP)</span>
+                        <button class="btn btn-primary btn-sm" onclick="showAddForm()">
+                            <i class="bi bi-plus-lg me-1"></i>添加配置
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="alert alert-info mb-4">
+                            <i class="bi bi-info-circle me-2"></i>
+                            可以配置多个SMTP服务器，用户在推送配置中可以选择使用哪个。
+                        </div>
+                        
+                        <!-- 配置列表 -->
+                        <div id="smtpConfigList">
+                            <div class="text-center py-4 text-muted">
+                                <i class="bi bi-inbox" style="font-size: 48px;"></i>
+                                <p class="mt-2">暂无配置，请点击"添加配置"</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 添加/编辑SMTP配置表单 -->
+                <div class="card mb-4" id="smtpFormCard" style="display: none;">
+                    <div class="card-header">
+                        <i class="bi bi-pencil me-2"></i><span id="formTitle">添加SMTP配置</span>
+                    </div>
+                    <div class="card-body">
+                        <form id="smtpForm">
+                            <input type="hidden" id="configId" name="id">
+                            
+                            <div class="mb-3">
+                                <label class="form-label">配置名称</label>
+                                <input type="text" class="form-control" id="configName" name="configName" 
+                                       placeholder="如: 我的QQ邮箱、公司邮箱">
+                                <small class="text-muted">方便区分多个配置</small>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-8">
+                                    <label class="form-label">SMTP服务器地址 <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="smtpHost" name="smtpHost" 
+                                           placeholder="如: smtp.qq.com, smtp.163.com" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">端口 <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="smtpPort" name="smtpPort" 
+                                           placeholder="465" value="465" required>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">发件邮箱 <span class="text-danger">*</span></label>
+                                    <input type="email" class="form-control" id="smtpUser" name="smtpUser" 
+                                           placeholder="your-email@qq.com" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">授权码/密码 <span class="text-danger">*</span></label>
+                                    <input type="password" class="form-control" id="smtpPass" name="smtpPass" 
+                                           placeholder="SMTP授权码" required>
+                                    <small class="text-muted">QQ邮箱需要使用授权码，不是登录密码</small>
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label class="form-label">发件人名称</label>
+                                    <input type="text" class="form-control" id="senderName" name="senderName" 
+                                           placeholder="面试题库推送系统">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">SSL加密</label>
+                                    <div class="form-check form-switch mt-2">
+                                        <input class="form-check-input" type="checkbox" id="useSsl" name="useSsl" checked>
+                                        <label class="form-check-label" for="useSsl">启用SSL（推荐）</label>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-check-lg me-1"></i>保存配置
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="cancelForm()">
+                                    取消
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-4">
+                <!-- 常用SMTP配置 -->
+                <div class="card">
+                    <div class="card-header">
+                        <i class="bi bi-lightbulb me-2"></i>常用邮箱SMTP配置
+                    </div>
+                    <div class="card-body">
+                        <div class="list-group list-group-flush">
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action" 
+                               onclick="fillSmtp('QQ邮箱', 'smtp.qq.com', 465, true)">
+                                <strong>QQ邮箱</strong>
+                                <small class="d-block text-muted">smtp.qq.com:465 (SSL)</small>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action"
+                               onclick="fillSmtp('163邮箱', 'smtp.163.com', 465, true)">
+                                <strong>网易163邮箱</strong>
+                                <small class="d-block text-muted">smtp.163.com:465 (SSL)</small>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action"
+                               onclick="fillSmtp('Gmail', 'smtp.gmail.com', 587, false)">
+                                <strong>Gmail</strong>
+                                <small class="d-block text-muted">smtp.gmail.com:587 (TLS)</small>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action"
+                               onclick="fillSmtp('腾讯企业邮箱', 'smtp.exmail.qq.com', 465, true)">
+                                <strong>腾讯企业邮箱</strong>
+                                <small class="d-block text-muted">smtp.exmail.qq.com:465 (SSL)</small>
+                            </a>
+                            <a href="javascript:void(0)" class="list-group-item list-group-item-action"
+                               onclick="fillSmtp('阿里云邮箱', 'smtp.aliyun.com', 465, true)">
+                                <strong>阿里云邮箱</strong>
+                                <small class="d-block text-muted">smtp.aliyun.com:465 (SSL)</small>
+                            </a>
+                        </div>
+                        
+                        <div class="alert alert-warning mt-3 mb-0">
+                            <small>
+                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                <strong>注意：</strong>大多数邮箱需要开启SMTP服务并获取授权码，而不是使用登录密码。
+                            </small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 测试邮件模态框 -->
+    <div class="modal fade" id="testEmailModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">发送测试邮件</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">收件邮箱</label>
+                        <input type="email" class="form-control" id="testEmail" placeholder="输入测试收件邮箱">
+                    </div>
+                    <input type="hidden" id="testConfigId">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="sendTestEmail()">
+                        <i class="bi bi-send me-1"></i>发送
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script>
+        let testEmailModal;
+        let smtpConfigs = [];
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            testEmailModal = new bootstrap.Modal(document.getElementById('testEmailModal'));
+            loadConfigs();
+        });
+        
+        async function loadConfigs() {
+            const res = await api.get('/api/email-config/list');
+            if (res.code === 200) {
+                smtpConfigs = res.data || [];
+                renderConfigList();
+            }
+        }
+        
+        function renderConfigList() {
+            const container = document.getElementById('smtpConfigList');
+            
+            if (smtpConfigs.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox" style="font-size: 48px;"></i>
+                        <p class="mt-2">暂无配置，请点击"添加配置"</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = smtpConfigs.map((c, index) => `
+                <div class="card mb-3" style="border-left: 4px solid ${index === 0 ? '#10b981' : '#6366f1'};">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h6 class="mb-1">
+                                    ${c.configName || c.smtpUser}
+                                    ${index === 0 ? '<span class="badge bg-success ms-2">默认</span>' : ''}
+                                </h6>
+                                <p class="text-muted mb-1 small">
+                                    <i class="bi bi-server me-1"></i>${c.smtpHost}:${c.smtpPort}
+                                    <span class="ms-2"><i class="bi bi-envelope me-1"></i>${c.smtpUser}</span>
+                                </p>
+                                <p class="text-muted mb-0 small">
+                                    <i class="bi bi-person me-1"></i>发件人: ${c.senderName || '面试题库推送系统'}
+                                    <span class="ms-2">${c.useSsl ? '<i class="bi bi-shield-check text-success"></i> SSL' : ''}</span>
+                                </p>
+                            </div>
+                            <div class="btn-group">
+                                <button class="btn btn-outline-primary btn-sm" onclick="testSmtp(${c.id}, '${c.smtpUser}')">
+                                    <i class="bi bi-send"></i>
+                                </button>
+                                <button class="btn btn-outline-secondary btn-sm" onclick="editConfig(${c.id})">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm" onclick="deleteConfig(${c.id})">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        function showAddForm() {
+            document.getElementById('formTitle').textContent = '添加SMTP配置';
+            document.getElementById('configId').value = '';
+            document.getElementById('configName').value = '';
+            document.getElementById('smtpHost').value = '';
+            document.getElementById('smtpPort').value = '465';
+            document.getElementById('smtpUser').value = '';
+            document.getElementById('smtpPass').value = '';
+            document.getElementById('senderName').value = '';
+            document.getElementById('useSsl').checked = true;
+            document.getElementById('smtpFormCard').style.display = 'block';
+            document.getElementById('smtpFormCard').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        function cancelForm() {
+            document.getElementById('smtpFormCard').style.display = 'none';
+        }
+        
+        async function editConfig(id) {
+            const res = await api.get(`/api/email-config/${id}`);
+            if (res.code === 200 && res.data) {
+                const config = res.data;
+                document.getElementById('formTitle').textContent = '编辑SMTP配置';
+                document.getElementById('configId').value = config.id;
+                document.getElementById('configName').value = config.configName || '';
+                document.getElementById('smtpHost').value = config.smtpHost || '';
+                document.getElementById('smtpPort').value = config.smtpPort || 465;
+                document.getElementById('smtpUser').value = config.smtpUser || '';
+                document.getElementById('smtpPass').value = config.smtpPass || '';
+                document.getElementById('senderName').value = config.senderName || '';
+                document.getElementById('useSsl').checked = config.useSsl !== false;
+                document.getElementById('smtpFormCard').style.display = 'block';
+                document.getElementById('smtpFormCard').scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+        
+        async function deleteConfig(id) {
+            if (!confirm('确定要删除这个配置吗？')) return;
+            
+            const res = await api.delete(`/api/email-config/${id}`);
+            if (res.code === 200) {
+                showToast('删除成功');
+                loadConfigs();
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+        
+        function fillSmtp(name, host, port, ssl) {
+            showAddForm();
+            document.getElementById('configName').value = name;
+            document.getElementById('smtpHost').value = host;
+            document.getElementById('smtpPort').value = port;
+            document.getElementById('useSsl').checked = ssl;
+            showToast('已填充SMTP配置，请填写邮箱和授权码');
+        }
+        
+        document.getElementById('smtpForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const config = {
+                id: document.getElementById('configId').value || null,
+                configName: document.getElementById('configName').value,
+                smtpHost: document.getElementById('smtpHost').value,
+                smtpPort: parseInt(document.getElementById('smtpPort').value),
+                smtpUser: document.getElementById('smtpUser').value,
+                smtpPass: document.getElementById('smtpPass').value,
+                senderName: document.getElementById('senderName').value,
+                useSsl: document.getElementById('useSsl').checked,
+                status: 1
+            };
+            
+            const res = await api.post('/api/email-config', config);
+            if (res.code === 200) {
+                showToast('保存成功');
+                cancelForm();
+                loadConfigs();
+            } else {
+                showToast(res.message, 'danger');
+            }
+        });
+        
+        function testSmtp(configId, email) {
+            document.getElementById('testEmail').value = email;
+            document.getElementById('testConfigId').value = configId;
+            testEmailModal.show();
+        }
+        
+        async function sendTestEmail() {
+            const toEmail = document.getElementById('testEmail').value;
+            const configId = document.getElementById('testConfigId').value;
+            
+            if (!toEmail) {
+                showToast('请输入收件邮箱', 'warning');
+                return;
+            }
+            
+            testEmailModal.hide();
+            showToast('正在发送测试邮件...', 'info');
+            
+            let url = `/api/email-config/test?toEmail=${encodeURIComponent(toEmail)}`;
+            if (configId) {
+                url += `&configId=${configId}`;
+            }
+            
+            const res = await api.post(url);
+            if (res.code === 200) {
+                showToast('测试邮件发送成功，请检查收件箱');
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+    </script>
+</body>
+</html>

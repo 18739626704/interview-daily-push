@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('推送配置')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: sidebar(${currentPage})}"></nav>
+    
+    <div class="main-content">
+        <div th:replace="~{fragments/layout :: topbar('推送配置')}"></div>
+        
+        <div class="row">
+            <div class="col-md-8">
+                <!-- 基本配置 -->
+                <div class="card mb-4">
+                    <div class="card-header">
+                        <i class="bi bi-gear me-2"></i>推送配置
+                    </div>
+                    <div class="card-body">
+                        <form id="configForm">
+                            <!-- 推送模式 -->
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">推送模式</label>
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="form-check card p-3" style="cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px;">
+                                            <input class="form-check-input" type="radio" name="pushMode" id="modeOrder" value="order" checked>
+                                            <label class="form-check-label w-100" for="modeOrder" style="cursor: pointer;">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="stat-icon blue me-3" style="width: 48px; height: 48px; font-size: 20px;">
+                                                        <i class="bi bi-sort-numeric-down"></i>
+                                                    </div>
+                                                    <div>
+                                                        <div class="fw-bold">顺序推送</div>
+                                                        <small class="text-muted">按照题目顺序依次推送</small>
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="form-check card p-3" style="cursor: pointer; border: 2px solid #e2e8f0; border-radius: 12px;">
+                                            <input class="form-check-input" type="radio" name="pushMode" id="modeRandom" value="random">
+                                            <label class="form-check-label w-100" for="modeRandom" style="cursor: pointer;">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="stat-icon green me-3" style="width: 48px; height: 48px; font-size: 20px;">
+                                                        <i class="bi bi-shuffle"></i>
+                                                    </div>
+                                                    <div>
+                                                        <div class="fw-bold">随机推送</div>
+                                                        <small class="text-muted">随机抽取题目推送</small>
+                                                    </div>
+                                                </div>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- 题库来源选择 -->
+                            <div class="mb-4">
+                                <label class="form-label fw-bold">选择题库来源</label>
+                                <p class="text-muted small mb-2">不选择则推送所有题库的题目</p>
+                                <div id="sourceList" class="d-flex flex-wrap gap-2">
+                                    <div class="text-muted">加载中...</div>
+                                </div>
+                            </div>
+                            
+                            <!-- 分类选择 -->
+                            <div class="mb-4">
+                                <label class="form-label fw-bold d-flex align-items-center justify-content-between">
+                                    <span>选择分类</span>
+                                    <div>
+                                        <button type="button" class="btn btn-sm btn-outline-primary me-1" onclick="selectAllCategories()">全选</button>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="clearAllCategories()">清空</button>
+                                    </div>
+                                </label>
+                                <p class="text-muted small mb-2">选择父分类会自动包含其所有子分类的题目</p>
+                                <div id="categoryList" class="category-tree-container" style="max-height: 350px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px;">
+                                    <div class="text-muted">加载中...</div>
+                                </div>
+                            </div>
+                            
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-check-circle me-1"></i>保存配置
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="selectAll()">
+                                    全选
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary" onclick="selectNone()">
+                                    全不选
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- 邮箱推送配置 -->
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span><i class="bi bi-envelope me-2"></i>邮箱推送配置
+                        <span class="badge bg-secondary ms-2">可选</span></span>
+                        <span id="smtpStatusBadge"></span>
+                    </div>
+                    <div class="card-body">
+                        <!-- SMTP未配置提示 -->
+                        <div id="smtpNotConfigured" class="alert alert-warning mb-4" style="display: none;">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            邮件功能需要管理员先配置SMTP服务器。
+                            <a href="/settings" class="alert-link">前往配置 &rarr;</a>
+                        </div>
+                        
+                        <div id="emailConfigSection">
+                            <div class="alert alert-info mb-4">
+                                <i class="bi bi-info-circle me-2"></i>
+                                配置邮箱后，系统可以定时将题目推送到您的邮箱。
+                            </div>
+                        
+                        <form id="emailForm">
+                            <div class="mb-3">
+                                <label class="form-label">接收邮箱 <small class="text-muted">（支持多个邮箱，用逗号或换行分隔）</small></label>
+                                <textarea class="form-control" id="receiveEmails" rows="3" 
+                                          placeholder="email1@example.com&#10;email2@example.com&#10;email3@example.com"></textarea>
+                                <small class="text-muted">每行一个邮箱，或用逗号分隔</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">每次推送数量</label>
+                                <select class="form-select" id="dailyCount" style="max-width: 200px;">
+                                    <option value="1">1道题</option>
+                                    <option value="3">3道题</option>
+                                    <option value="5" selected>5道题</option>
+                                    <option value="10">10道题</option>
+                                </select>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="emailEnabled">
+                                    <label class="form-check-label" for="emailEnabled">启用邮件推送</label>
+                                </div>
+                            </div>
+                            
+                            <div id="emailSchedule" style="display: none;">
+                                <div class="row mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">推送日期</label>
+                                        <select class="form-select" id="pushDayType">
+                                            <option value="everyday">每天</option>
+                                            <option value="workday">仅工作日（周一至周五）</option>
+                                            <option value="weekend">仅周末</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">发送配置</label>
+                                        <select class="form-select" id="smtpConfigId">
+                                            <option value="">使用默认配置</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label class="form-label">推送时间点 <small class="text-muted">（可多选）</small></label>
+                                    <div class="row" id="pushTimesContainer">
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="07:00" id="time_07">
+                                                <label class="form-check-label" for="time_07">07:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="08:00" id="time_08">
+                                                <label class="form-check-label" for="time_08">08:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="09:00" id="time_09" checked>
+                                                <label class="form-check-label" for="time_09">09:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="10:00" id="time_10">
+                                                <label class="form-check-label" for="time_10">10:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="12:00" id="time_12">
+                                                <label class="form-check-label" for="time_12">12:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="14:00" id="time_14">
+                                                <label class="form-check-label" for="time_14">14:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="18:00" id="time_18">
+                                                <label class="form-check-label" for="time_18">18:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="20:00" id="time_20">
+                                                <label class="form-check-label" for="time_20">20:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="21:00" id="time_21">
+                                                <label class="form-check-label" for="time_21">21:00</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-4 col-md-3 mb-2">
+                                            <div class="form-check">
+                                                <input class="form-check-input push-time" type="checkbox" value="22:00" id="time_22">
+                                                <label class="form-check-label" for="time_22">22:00</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="mt-2">
+                                        <label class="form-label small text-muted">或自定义时间：</label>
+                                        <input type="text" class="form-control form-control-sm" id="customPushTime" 
+                                               placeholder="如: 06:30,11:30,19:30" style="max-width: 300px;">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <button type="button" class="btn btn-primary" onclick="saveEmailConfig()">
+                                <i class="bi bi-save me-1"></i>保存邮箱配置
+                            </button>
+                            <button type="button" class="btn btn-outline-secondary ms-2" onclick="testEmail()" id="testEmailBtn">
+                                <i class="bi bi-send me-1"></i>发送测试邮件
+                            </button>
+                        </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">
+                        <i class="bi bi-info-circle me-2"></i>配置说明
+                    </div>
+                    <div class="card-body">
+                        <h6 class="fw-bold">推送模式</h6>
+                        <ul class="small text-muted mb-4">
+                            <li class="mb-1"><strong>顺序推送</strong>：按题目顺序依次推送，适合系统学习</li>
+                            <li><strong>随机推送</strong>：随机抽取题目，适合查漏补缺</li>
+                        </ul>
+                        
+                        <h6 class="fw-bold">题库选择</h6>
+                        <ul class="small text-muted mb-4">
+                            <li class="mb-1">可以选择一个或多个题库来源</li>
+                            <li>不选择任何题库则推送所有题库的题目</li>
+                        </ul>
+                        
+                        <h6 class="fw-bold">邮箱推送</h6>
+                        <ul class="small text-muted">
+                            <li class="mb-1">配置邮箱后可定时接收题目</li>
+                            <li class="mb-1">需要管理员先配置SMTP服务器</li>
+                            <li>建议每天固定时间学习</li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="card mt-4">
+                    <div class="card-header">
+                        <i class="bi bi-bar-chart me-2"></i>当前统计
+                    </div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-3 pb-3" style="border-bottom: 1px solid #f1f5f9;">
+                            <span class="text-muted">可推送题目</span>
+                            <strong class="text-primary" id="statTotal">0</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-3 pb-3" style="border-bottom: 1px solid #f1f5f9;">
+                            <span class="text-muted">当前进度</span>
+                            <strong id="statProgress">0</strong>
+                        </div>
+                        <div class="d-flex justify-content-between">
+                            <span class="text-muted">推送模式</span>
+                            <strong id="statMode">顺序</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+    <style>
+        /* 题库来源标签样式 */
+        .source-tag {
+            display: inline-flex;
+            align-items: center;
+            padding: 8px 12px;
+            background: #f8fafc;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .source-tag:hover {
+            border-color: #6366f1;
+            background: #f0f0ff;
+        }
+        .source-tag:has(.source-check:checked) {
+            border-color: #6366f1;
+            background: #eef2ff;
+        }
+        .source-tag.disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .source-tag .form-check-input {
+            margin-right: 8px;
+        }
+        
+        /* 分类树样式 */
+        .category-tree-container {
+            background: #fafafa;
+        }
+        .category-item {
+            padding: 4px 0;
+        }
+        .category-label {
+            display: flex;
+            align-items: center;
+            padding: 6px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .category-label:hover {
+            background: #e2e8f0;
+        }
+        .category-label:has(.category-check:checked) {
+            background: #eef2ff;
+        }
+        .category-label .form-check-input {
+            margin-right: 8px;
+            flex-shrink: 0;
+        }
+        .category-icon {
+            margin-right: 6px;
+            flex-shrink: 0;
+        }
+        .category-name {
+            flex-grow: 1;
+            font-size: 14px;
+        }
+        .category-label .badge {
+            font-size: 11px;
+            padding: 2px 6px;
+        }
+        
+        /* 推送模式卡片选中效果 */
+        .form-check.card:has(.form-check-input:checked) {
+            border-color: #6366f1 !important;
+            background: #f8f7ff;
+        }
+    </style>
+    <script>
+        let sources = [];
+        let categories = [];
+        let currentConfig = {};
+        let currentUser = {};
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            loadData();
+            
+            document.getElementById('configForm').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                await saveConfig();
+            });
+            
+            document.getElementById('emailEnabled').addEventListener('change', function() {
+                document.getElementById('emailSchedule').style.display = this.checked ? 'block' : 'none';
+            });
+        });
+        
+        async function loadData() {
+            // 检查SMTP是否已配置
+            const smtpRes = await api.get('/api/email-config/check');
+            const smtpConfigured = smtpRes.code === 200 && smtpRes.data === true;
+            updateSmtpStatus(smtpConfigured);
+            
+            // 加载SMTP配置列表
+            const smtpListRes = await api.get('/api/email-config/list');
+            if (smtpListRes.code === 200 && smtpListRes.data) {
+                const select = document.getElementById('smtpConfigId');
+                select.innerHTML = '<option value="">使用默认配置</option>';
+                smtpListRes.data.forEach(c => {
+                    const name = c.configName || c.smtpUser;
+                    select.innerHTML += `<option value="${c.id}">${name}</option>`;
+                });
+            }
+            
+            // 加载当前用户信息
+            const userRes = await api.get('/api/current-user');
+            if (userRes.code === 200) {
+                currentUser = userRes.data;
+            }
+            
+            // 加载当前配置
+            const configRes = await api.get('/api/push/config');
+            if (configRes.code === 200) {
+                currentConfig = configRes.data;
+                document.getElementById('dailyCount').value = currentConfig.dailyCount || 5;
+                document.getElementById('emailEnabled').checked = currentConfig.emailEnabled === 1;
+                document.getElementById('emailSchedule').style.display = 
+                    currentConfig.emailEnabled === 1 ? 'block' : 'none';
+                
+                // 加载接收邮箱列表
+                if (currentConfig.receiveEmails) {
+                    // 将逗号分隔转换为换行显示
+                    document.getElementById('receiveEmails').value = 
+                        currentConfig.receiveEmails.split(',').map(e => e.trim()).join('\n');
+                } else if (currentUser.email) {
+                    // 如果没有配置，使用用户邮箱作为默认
+                    document.getElementById('receiveEmails').value = currentUser.email;
+                }
+                
+                // 加载新的时间配置
+                document.getElementById('pushDayType').value = currentConfig.pushDayType || 'everyday';
+                document.getElementById('smtpConfigId').value = currentConfig.smtpConfigId || '';
+                
+                // 加载推送时间点
+                if (currentConfig.pushTimes) {
+                    const times = currentConfig.pushTimes.split(',');
+                    // 先清除所有选中
+                    document.querySelectorAll('.push-time').forEach(cb => cb.checked = false);
+                    // 选中配置的时间
+                    times.forEach(t => {
+                        const cb = document.querySelector(`.push-time[value="${t.trim()}"]`);
+                        if (cb) {
+                            cb.checked = true;
+                        } else {
+                            // 自定义时间
+                            const customInput = document.getElementById('customPushTime');
+                            if (customInput.value) {
+                                customInput.value += ',' + t.trim();
+                            } else {
+                                customInput.value = t.trim();
+                            }
+                        }
+                    });
+                }
+            }
+            
+            // 加载题库来源
+            const sourceRes = await api.get('/api/source/list');
+            if (sourceRes.code === 200) {
+                sources = sourceRes.data;
+                renderSources();
+            }
+            
+            // 加载分类（树形结构）
+            const categoryRes = await api.get('/api/category/tree');
+            if (categoryRes.code === 200) {
+                categories = categoryRes.data;
+                renderCategories();
+            }
+            
+            // 数据加载完成后，应用配置（回显选中状态）
+            applyConfig();
+        }
+        
+        // 标准化时间格式为 HH:mm（补前导零）
+        function normalizeTime(time) {
+            if (!time) return time;
+            const parts = time.split(':');
+            if (parts.length === 2) {
+                const hour = parseInt(parts[0], 10);
+                const minute = parseInt(parts[1], 10);
+                if (!isNaN(hour) && !isNaN(minute)) {
+                    return String(hour).padStart(2, '0') + ':' + String(minute).padStart(2, '0');
+                }
+            }
+            return time;
+        }
+        
+        function getSelectedPushTimes() {
+            const times = [];
+            // 获取选中的预设时间
+            document.querySelectorAll('.push-time:checked').forEach(cb => {
+                times.push(cb.value);
+            });
+            // 获取自定义时间并标准化格式
+            const customTime = document.getElementById('customPushTime').value.trim();
+            if (customTime) {
+                customTime.split(',').forEach(t => {
+                    const normalized = normalizeTime(t.trim());
+                    if (normalized && !times.includes(normalized)) {
+                        times.push(normalized);
+                    }
+                });
+            }
+            return times.join(',');
+        }
+        
+        function updateSmtpStatus(configured) {
+            const badge = document.getElementById('smtpStatusBadge');
+            const notConfigured = document.getElementById('smtpNotConfigured');
+            const emailSection = document.getElementById('emailConfigSection');
+            const testBtn = document.getElementById('testEmailBtn');
+            
+            if (configured) {
+                badge.className = 'badge bg-success';
+                badge.textContent = 'SMTP已配置';
+                notConfigured.style.display = 'none';
+                emailSection.style.display = 'block';
+                testBtn.disabled = false;
+            } else {
+                badge.className = 'badge bg-warning';
+                badge.textContent = 'SMTP未配置';
+                notConfigured.style.display = 'block';
+                emailSection.style.display = 'block';
+                testBtn.disabled = true;
+            }
+            
+            // 加载统计
+            loadStats();
+        }
+        
+        function renderSources() {
+            const container = document.getElementById('sourceList');
+            if (sources.length === 0) {
+                container.innerHTML = '<div class="text-muted">暂无题库来源，请先<a href="/source">添加题库</a></div>';
+                return;
+            }
+            
+            container.innerHTML = sources.map(s => `
+                <label class="source-tag ${s.syncStatus === 2 ? '' : 'disabled'}" for="source_${s.id}">
+                    <input class="form-check-input source-check" type="checkbox" value="${s.id}" id="source_${s.id}" ${s.syncStatus !== 2 ? 'disabled' : ''}>
+                    <span>${s.name}</span>
+                    ${s.syncStatus === 2 ? '<span class="badge bg-success ms-1">已同步</span>' : '<span class="badge bg-secondary ms-1">未同步</span>'}
+                </label>
+            `).join('');
+        }
+        
+        function renderCategories() {
+            const container = document.getElementById('categoryList');
+            if (categories.length === 0) {
+                container.innerHTML = '<div class="text-muted">暂无分类</div>';
+                return;
+            }
+            
+            container.innerHTML = '';
+            renderCategoryTree(categories, container, 0);
+        }
+        
+        // 递归渲染分类树
+        function renderCategoryTree(items, container, level) {
+            items.forEach(c => {
+                const hasChildren = c.children && c.children.length > 0;
+                const div = document.createElement('div');
+                div.className = 'category-item';
+                div.style.paddingLeft = (level * 20) + 'px';
+                div.innerHTML = `
+                    <label class="category-label" for="category_${c.id}">
+                        <input class="form-check-input category-check" type="checkbox" value="${c.id}" id="category_${c.id}">
+                        <span class="category-icon">${hasChildren ? '<i class="bi bi-folder-fill text-warning"></i>' : '<i class="bi bi-file-text text-muted"></i>'}</span>
+                        <span class="category-name">${c.name}</span>
+                        <span class="badge ${c.questionCount > 0 ? 'bg-primary' : 'bg-secondary'}">${c.questionCount || 0}</span>
+                    </label>
+                `;
+                container.appendChild(div);
+                
+                if (hasChildren) {
+                    renderCategoryTree(c.children, container, level + 1);
+                }
+            });
+        }
+        
+        function selectAllCategories() {
+            document.querySelectorAll('.category-check').forEach(cb => cb.checked = true);
+        }
+        
+        function clearAllCategories() {
+            document.querySelectorAll('.category-check').forEach(cb => cb.checked = false);
+        }
+        
+        function applyConfig() {
+            // 推送模式
+            if (currentConfig.pushMode === 'random') {
+                document.getElementById('modeRandom').checked = true;
+            } else {
+                document.getElementById('modeOrder').checked = true;
+            }
+            
+            // 题库来源
+            if (currentConfig.sourceIds) {
+                const ids = currentConfig.sourceIds.split(',');
+                ids.forEach(id => {
+                    const el = document.getElementById(`source_${id.trim()}`);
+                    if (el) el.checked = true;
+                });
+            }
+            
+            // 分类
+            if (currentConfig.categoryIds) {
+                const ids = currentConfig.categoryIds.split(',');
+                ids.forEach(id => {
+                    const el = document.getElementById(`category_${id.trim()}`);
+                    if (el) el.checked = true;
+                });
+            }
+        }
+        
+        async function saveConfig() {
+            const pushMode = document.querySelector('input[name="pushMode"]:checked').value;
+            
+            const sourceIds = Array.from(document.querySelectorAll('.source-check:checked'))
+                .map(el => el.value).join(',');
+            
+            const categoryIds = Array.from(document.querySelectorAll('.category-check:checked'))
+                .map(el => el.value).join(',');
+            
+            const pushTimes = getSelectedPushTimes();
+            const smtpConfigId = document.getElementById('smtpConfigId').value;
+            
+            // 处理接收邮箱（支持换行和逗号分隔）
+            const receiveEmailsText = document.getElementById('receiveEmails').value;
+            const receiveEmails = receiveEmailsText
+                .split(/[\n,]/)
+                .map(e => e.trim())
+                .filter(e => e && e.includes('@'))
+                .join(',');
+            
+            const config = {
+                pushMode,
+                sourceIds,
+                categoryIds,
+                currentIndex: currentConfig.currentIndex || 0,
+                emailEnabled: document.getElementById('emailEnabled').checked ? 1 : 0,
+                dailyCount: parseInt(document.getElementById('dailyCount').value),
+                pushDayType: document.getElementById('pushDayType').value,
+                pushTimes: pushTimes,
+                smtpConfigId: smtpConfigId || null,
+                receiveEmails: receiveEmails || null
+            };
+            
+            const res = await api.post('/api/push/config', config);
+            if (res.code === 200) {
+                showToast('配置保存成功');
+                loadStats();
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+        
+        async function saveEmailConfig() {
+            const receiveEmailsText = document.getElementById('receiveEmails').value;
+            if (!receiveEmailsText || !receiveEmailsText.trim()) {
+                showToast('请填写至少一个接收邮箱', 'danger');
+                return;
+            }
+            
+            // 保存推送配置（包含邮箱）
+            await saveConfig();
+            showToast('邮箱配置保存成功');
+        }
+        
+        async function testEmail() {
+            const email = document.getElementById('userEmail').value;
+            if (!email) {
+                showToast('请先填写邮箱地址', 'danger');
+                return;
+            }
+            
+            // 先检查SMTP是否配置
+            const smtpRes = await api.get('/api/email-config/check');
+            if (smtpRes.code !== 200 || smtpRes.data !== true) {
+                showToast('请先让管理员配置SMTP服务器', 'warning');
+                return;
+            }
+            
+            showToast('正在发送测试邮件...', 'info');
+            const res = await api.post(`/api/email-config/test?toEmail=${encodeURIComponent(email)}`);
+            if (res.code === 200) {
+                showToast('测试邮件已发送，请查收');
+            } else {
+                showToast(res.message || '发送失败，请检查邮箱配置', 'danger');
+            }
+        }
+        
+        async function loadStats() {
+            const res = await api.get('/api/push/stats');
+            if (res.code === 200) {
+                document.getElementById('statTotal').textContent = res.data.total;
+                document.getElementById('statProgress').textContent = res.data.currentIndex;
+                document.getElementById('statMode').textContent = res.data.pushMode === 'random' ? '随机' : '顺序';
+            }
+        }
+        
+        function selectAll() {
+            document.querySelectorAll('.source-check, .category-check').forEach(el => el.checked = true);
+        }
+        
+        function selectNone() {
+            document.querySelectorAll('.source-check, .category-check').forEach(el => el.checked = false);
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('题库来源')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: sidebar(${currentPage})}"></nav>
+    
+    <div class="main-content">
+        <div th:replace="~{fragments/layout :: topbar('题库来源')}"></div>
+        
+        <!-- 提示信息 -->
+        <div class="alert alert-warning mb-4" style="border-radius: 12px;">
+            <i class="bi bi-exclamation-triangle me-2"></i>
+            <strong>重要提示：</strong>
+            <ul class="mb-0 mt-2">
+                <li>语雀的<strong>付费知识库</strong>（如 Hollis 八股文）需要先购买，然后配置 Cookie 才能同步</li>
+                <li>公开免费的知识库可以直接同步，无需 Cookie</li>
+                <li><a href="javascript:void(0)" onclick="showCookieHelp()" class="alert-link">点击查看如何获取 Cookie</a></li>
+            </ul>
+        </div>
+        
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-database me-2"></i>题库来源列表</span>
+                <button class="btn btn-primary" onclick="showAddModal()">
+                    <i class="bi bi-plus-circle me-1"></i>添加题库
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>名称</th>
+                            <th>链接</th>
+                            <th>同步状态</th>
+                            <th>同步信息</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sourceList">
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 添加/编辑模态框 -->
+    <div class="modal fade" id="sourceModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">添加题库来源</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="sourceForm">
+                        <input type="hidden" id="sourceId">
+                        <div class="mb-3">
+                            <label class="form-label">题库名称 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="sourceName" required placeholder="例如：Java 八股文">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">题库链接 <span class="text-danger">*</span></label>
+                            <input type="url" class="form-control" id="sourceUrl" required placeholder="例如：https://www.yuque.com/xxx/xxx">
+                            <div class="form-text">支持语雀知识库链接</div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">来源类型</label>
+                            <select class="form-select" id="sourceType">
+                                <option value="yuque">语雀</option>
+                                <option value="other">其他</option>
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label d-flex justify-content-between align-items-center">
+                                <span>
+                                    Cookie（付费内容必填）
+                                    <i class="bi bi-question-circle text-muted" style="cursor: pointer;" onclick="showCookieHelp()"></i>
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="showCookieHelp()">
+                                    <i class="bi bi-info-circle me-1"></i>如何获取
+                                </button>
+                            </label>
+                            <textarea class="form-control" id="sourceCookie" rows="4" 
+                                      placeholder="如果是付费知识库，请粘贴完整的 Cookie 内容&#10;&#10;获取方法：浏览器登录语雀 → F12开发者工具 → Network → 刷新页面 → 点击第一个请求 → Headers → 复制 Cookie 值"></textarea>
+                            <div class="form-text">
+                                <span class="text-danger"><i class="bi bi-exclamation-circle me-1"></i></span>
+                                付费知识库（如 Hollis 八股文）必须配置 Cookie 才能同步
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">描述</label>
+                            <textarea class="form-control" id="sourceDesc" rows="2" placeholder="可选"></textarea>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-primary" onclick="saveSource()">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Cookie帮助模态框 -->
+    <div class="modal fade" id="cookieHelpModal" tabindex="-1">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-key me-2"></i>如何获取语雀 Cookie</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-danger">
+                        <i class="bi bi-shield-exclamation me-2"></i>
+                        <strong>安全提醒：</strong>Cookie 包含您的登录凭证，请勿泄露给他人！仅在本系统中使用。
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="bi bi-info-circle me-2"></i>
+                        <strong>前提条件：</strong>您必须已经<strong>购买</strong>了该付费知识库，否则即使有 Cookie 也无法访问内容。
+                    </div>
+                    
+                    <h5 class="fw-bold mb-3 mt-4">
+                        <span class="badge bg-primary me-2">Chrome / Edge 浏览器</span>
+                        获取步骤
+                    </h5>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6><span class="badge bg-secondary me-2">1</span>登录语雀</h6>
+                                    <p class="text-muted mb-0">打开 <a href="https://www.yuque.com" target="_blank">www.yuque.com</a> 并登录您的账号</p>
+                                </div>
+                            </div>
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6><span class="badge bg-secondary me-2">2</span>访问知识库</h6>
+                                    <p class="text-muted mb-0">打开您购买的知识库页面，确保能看到目录</p>
+                                </div>
+                            </div>
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6><span class="badge bg-secondary me-2">3</span>打开开发者工具</h6>
+                                    <p class="text-muted mb-0">按 <kbd>F12</kbd> 或右键选择"检查"</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6><span class="badge bg-secondary me-2">4</span>切换到 Network 标签</h6>
+                                    <p class="text-muted mb-0">在开发者工具顶部找到 "Network"（网络）标签并点击</p>
+                                </div>
+                            </div>
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6><span class="badge bg-secondary me-2">5</span>刷新页面</h6>
+                                    <p class="text-muted mb-0">按 <kbd>F5</kbd> 或 <kbd>Ctrl+R</kbd> 刷新页面</p>
+                                </div>
+                            </div>
+                            <div class="card mb-3">
+                                <div class="card-body">
+                                    <h6><span class="badge bg-secondary me-2">6</span>复制 Cookie</h6>
+                                    <p class="text-muted mb-0">
+                                        点击请求列表中的第一个请求 → 右侧找到 <strong>Request Headers</strong> → 
+                                        找到 <strong>Cookie:</strong> 那一行 → 复制冒号后面的<strong>全部内容</strong>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-warning mt-3">
+                        <i class="bi bi-lightbulb me-2"></i>
+                        <strong>注意事项：</strong>
+                        <ul class="mb-0 mt-2">
+                            <li>Cookie 有效期有限，如果同步失败请重新获取</li>
+                            <li>Cookie 内容很长（可能有几千字符），请确保完整复制</li>
+                            <li>不要复制 "Cookie:" 这几个字，只复制后面的值</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal">我知道了</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 同步详情模态框 -->
+    <div class="modal fade" id="syncDetailModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">同步详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <pre id="syncDetailContent" style="white-space: pre-wrap; word-break: break-all; background: #f8f9fa; padding: 15px; border-radius: 8px; max-height: 400px; overflow-y: auto;"></pre>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script>
+        let sourceModal;
+        let cookieHelpModal;
+        let syncDetailModal;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            sourceModal = new bootstrap.Modal(document.getElementById('sourceModal'));
+            cookieHelpModal = new bootstrap.Modal(document.getElementById('cookieHelpModal'));
+            syncDetailModal = new bootstrap.Modal(document.getElementById('syncDetailModal'));
+            loadSources();
+        });
+        
+        function showCookieHelp() {
+            cookieHelpModal.show();
+        }
+        
+        function showSyncDetail(message) {
+            document.getElementById('syncDetailContent').textContent = message || '无详细信息';
+            syncDetailModal.show();
+        }
+        
+        async function loadSources() {
+            const res = await api.get('/api/source/page?pageNum=1&pageSize=100');
+            if (res.code === 200) {
+                renderSources(res.data.records);
+            }
+        }
+        
+        function renderSources(sources) {
+            const tbody = document.getElementById('sourceList');
+            if (sources.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">暂无数据，请添加题库来源</td></tr>';
+                return;
+            }
+            
+            const statusMap = {
+                0: '<span class="badge badge-warning">未同步</span>',
+                1: '<span class="badge badge-info"><span class="spinner-border spinner-border-sm me-1"></span>同步中</span>',
+                2: '<span class="badge badge-success">已同步</span>',
+                3: '<span class="badge badge-danger">同步失败</span>'
+            };
+            
+            tbody.innerHTML = sources.map(s => `
+                <tr>
+                    <td>${s.id}</td>
+                    <td>
+                        <strong>${s.name}</strong>
+                        ${s.cookie ? '<i class="bi bi-key-fill text-success ms-1" title="已配置Cookie"></i>' : '<i class="bi bi-key text-muted ms-1" title="未配置Cookie"></i>'}
+                    </td>
+                    <td>
+                        <a href="${s.url}" target="_blank" class="text-truncate d-inline-block" style="max-width: 250px;" title="${s.url}">
+                            ${s.url}
+                        </a>
+                    </td>
+                    <td>${statusMap[s.syncStatus] || '-'}</td>
+                    <td>
+                        ${s.syncMessage ? `
+                            <span class="${s.syncStatus === 3 ? 'text-danger' : s.syncStatus === 2 ? 'text-success' : 'text-muted'}" 
+                                  style="cursor: pointer; max-width: 200px; display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"
+                                  onclick="showSyncDetail(\`${s.syncMessage.replace(/`/g, "'").replace(/\n/g, '\\n')}\`)"
+                                  title="点击查看详情">
+                                ${s.syncMessage.split('\n')[0].substring(0, 30)}${s.syncMessage.length > 30 ? '...' : ''}
+                            </span>
+                        ` : '-'}
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" onclick="syncSource(${s.id})" ${s.syncStatus === 1 ? 'disabled' : ''} title="同步题库">
+                            <i class="bi bi-arrow-repeat"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary me-1" onclick="editSource(${s.id})" title="编辑">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteSource(${s.id})" title="删除">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function showAddModal() {
+            document.getElementById('modalTitle').textContent = '添加题库来源';
+            document.getElementById('sourceForm').reset();
+            document.getElementById('sourceId').value = '';
+            sourceModal.show();
+        }
+        
+        async function editSource(id) {
+            const res = await api.get(`/api/source/${id}`);
+            if (res.code === 200) {
+                const s = res.data;
+                document.getElementById('modalTitle').textContent = '编辑题库来源';
+                document.getElementById('sourceId').value = s.id;
+                document.getElementById('sourceName').value = s.name;
+                document.getElementById('sourceUrl').value = s.url;
+                document.getElementById('sourceType').value = s.sourceType || 'yuque';
+                document.getElementById('sourceCookie').value = s.cookie || '';
+                document.getElementById('sourceDesc').value = s.description || '';
+                sourceModal.show();
+            }
+        }
+        
+        async function saveSource() {
+            const id = document.getElementById('sourceId').value;
+            const data = {
+                name: document.getElementById('sourceName').value,
+                url: document.getElementById('sourceUrl').value,
+                sourceType: document.getElementById('sourceType').value,
+                cookie: document.getElementById('sourceCookie').value,
+                description: document.getElementById('sourceDesc').value
+            };
+            
+            if (!data.name || !data.url) {
+                showToast('请填写必填项', 'danger');
+                return;
+            }
+            
+            let res;
+            if (id) {
+                data.id = parseInt(id);
+                res = await api.put('/api/source', data);
+            } else {
+                res = await api.post('/api/source', data);
+            }
+            
+            if (res.code === 200) {
+                showToast('保存成功');
+                sourceModal.hide();
+                loadSources();
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+        
+        async function deleteSource(id) {
+            if (!confirm('确定要删除这个题库来源吗？相关的题目也会被删除。')) return;
+            
+            const res = await api.delete(`/api/source/${id}`);
+            if (res.code === 200) {
+                showToast('删除成功');
+                loadSources();
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+        
+        async function syncSource(id) {
+            const res = await api.post(`/api/source/sync/${id}`, {});
+            if (res.code === 200) {
+                showToast('同步任务已启动，请稍后刷新查看结果');
+                loadSources();
+                // 定时刷新
+                setTimeout(loadSources, 3000);
+                setTimeout(loadSources, 8000);
+                setTimeout(loadSources, 15000);
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+    </script>
+</body>
+</html>

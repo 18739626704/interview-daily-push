@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('题目管理')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: sidebar(${currentPage})}"></nav>
+    
+    <div class="main-content">
+        <div th:replace="~{fragments/layout :: topbar('题目管理')}"></div>
+        
+        <!-- 筛选条件 -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">题库来源</label>
+                        <select class="form-select" id="filterSource" onchange="loadQuestions()">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">分类</label>
+                        <select class="form-select" id="filterCategory" onchange="loadQuestions()">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">关键词搜索</label>
+                        <input type="text" class="form-control" id="filterKeyword" placeholder="搜索题目标题..." onkeyup="debounceSearch()">
+                    </div>
+                    <div class="col-md-2">
+                        <button class="btn btn-primary w-100" onclick="loadQuestions()">
+                            <i class="bi bi-search me-1"></i>搜索
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 题目列表 -->
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-question-circle me-2"></i>题目列表
+                <span class="badge bg-secondary ms-2" id="totalCount">0</span>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th style="width: 60px;">ID</th>
+                            <th>题目标题</th>
+                            <th style="width: 100px;">来源</th>
+                            <th style="width: 100px;">分类</th>
+                            <th style="width: 60px;">查看</th>
+                            <th style="width: 60px;">推送</th>
+                            <th style="width: 120px;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="questionList">
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">加载中...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="card-footer" style="background: white;">
+                <nav>
+                    <ul class="pagination mb-0 justify-content-center" id="pagination"></ul>
+                </nav>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 题目详情模态框 -->
+    <div class="modal fade" id="questionModal" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="questionTitle">题目详情</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="questionContent" style="max-height: 60vh; overflow-y: auto; line-height: 2;"></div>
+                    <hr>
+                    <div class="text-muted small">
+                        <a id="questionUrl" href="#" target="_blank" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>查看原文
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 推送模态框 -->
+    <div class="modal fade" id="pushModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-send me-2"></i>推送到邮箱</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">推送题目</label>
+                        <div id="pushQuestionTitle" class="text-muted small p-2 bg-light rounded"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">接收邮箱 <small class="text-muted">（多个邮箱用逗号或换行分隔）</small></label>
+                        <textarea class="form-control" id="pushToEmail" rows="3" placeholder="email1@example.com&#10;email2@example.com"></textarea>
+                        <small class="text-muted">留空则使用推送配置中的邮箱</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">发送配置</label>
+                        <select class="form-select" id="pushSmtpConfig">
+                            <option value="">使用默认配置</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-success" onclick="sendPush()">
+                        <i class="bi bi-send me-1"></i>发送
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+    <script>
+        let currentPage = 1;
+        let pageSize = 10;
+        let searchTimer;
+        let questionModal;
+        let pushModal;
+        let currentPushQuestionId = null;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            questionModal = new bootstrap.Modal(document.getElementById('questionModal'));
+            pushModal = new bootstrap.Modal(document.getElementById('pushModal'));
+            loadFilters();
+            loadQuestions();
+            loadSmtpConfigs();
+        });
+        
+        async function loadFilters() {
+            // 加载题库来源
+            const sourceRes = await api.get('/api/source/list');
+            if (sourceRes.code === 200) {
+                const select = document.getElementById('filterSource');
+                sourceRes.data.forEach(s => {
+                    select.innerHTML += `<option value="${s.id}">${s.name}</option>`;
+                });
+            }
+            
+            // 加载分类（树形结构）
+            const categoryRes = await api.get('/api/category/tree');
+            if (categoryRes.code === 200) {
+                const select = document.getElementById('filterCategory');
+                renderCategoryOptions(categoryRes.data, select, 0);
+            }
+        }
+        
+        // 递归渲染分类选项（带缩进）
+        function renderCategoryOptions(categories, select, level) {
+            categories.forEach(c => {
+                const indent = '　'.repeat(level); // 全角空格缩进
+                const prefix = level > 0 ? '└ ' : '';
+                select.innerHTML += `<option value="${c.id}">${indent}${prefix}${c.name} (${c.questionCount || 0})</option>`;
+                if (c.children && c.children.length > 0) {
+                    renderCategoryOptions(c.children, select, level + 1);
+                }
+            });
+        }
+        
+        function debounceSearch() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => loadQuestions(), 300);
+        }
+        
+        async function loadQuestions() {
+            const sourceId = document.getElementById('filterSource').value;
+            const categoryId = document.getElementById('filterCategory').value;
+            const keyword = document.getElementById('filterKeyword').value;
+            
+            let url = `/api/question/page?pageNum=${currentPage}&pageSize=${pageSize}`;
+            if (sourceId) url += `&sourceId=${sourceId}`;
+            if (categoryId) url += `&categoryId=${categoryId}`;
+            if (keyword) url += `&keyword=${encodeURIComponent(keyword)}`;
+            
+            const res = await api.get(url);
+            if (res.code === 200) {
+                renderQuestions(res.data.records);
+                renderPagination(res.data.total, res.data.pages);
+                document.getElementById('totalCount').textContent = res.data.total;
+            }
+        }
+        
+        function renderQuestions(questions) {
+            const tbody = document.getElementById('questionList');
+            if (questions.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">暂无数据</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = questions.map(q => `
+                <tr>
+                    <td>${q.id}</td>
+                    <td>
+                        <a href="javascript:void(0)" onclick="viewQuestion(${q.id})" class="text-decoration-none fw-semibold" style="color: #1e293b;">
+                            ${q.title}
+                        </a>
+                    </td>
+                    <td><span class="badge bg-secondary">${q.sourceName || '-'}</span></td>
+                    <td><span class="badge badge-info">${q.categoryName || '未分类'}</span></td>
+                    <td>${q.viewCount || 0}</td>
+                    <td>${q.pushCount || 0}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" onclick="viewQuestion(${q.id})" title="查看">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-success me-1" onclick="showPushModal(${q.id}, '${escapeJs(q.title)}')" title="推送">
+                            <i class="bi bi-send"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteQuestion(${q.id})" title="删除">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+        
+        function renderPagination(total, pages) {
+            const pagination = document.getElementById('pagination');
+            if (pages <= 1) {
+                pagination.innerHTML = '';
+                return;
+            }
+            
+            let html = '';
+            
+            // 上一页
+            html += `<li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
+                <a class="page-link" href="javascript:void(0)" onclick="goToPage(${currentPage - 1})">上一页</a>
+            </li>`;
+            
+            // 页码
+            for (let i = 1; i <= pages; i++) {
+                if (i === 1 || i === pages || (i >= currentPage - 2 && i <= currentPage + 2)) {
+                    html += `<li class="page-item ${i === currentPage ? 'active' : ''}">
+                        <a class="page-link" href="javascript:void(0)" onclick="goToPage(${i})">${i}</a>
+                    </li>`;
+                } else if (i === currentPage - 3 || i === currentPage + 3) {
+                    html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
+                }
+            }
+            
+            // 下一页
+            html += `<li class="page-item ${currentPage === pages ? 'disabled' : ''}">
+                <a class="page-link" href="javascript:void(0)" onclick="goToPage(${currentPage + 1})">下一页</a>
+            </li>`;
+            
+            pagination.innerHTML = html;
+        }
+        
+        function goToPage(page) {
+            currentPage = page;
+            loadQuestions();
+        }
+        
+        async function viewQuestion(id) {
+            const res = await api.get(`/api/question/${id}`);
+            if (res.code === 200) {
+                const q = res.data;
+                document.getElementById('questionTitle').textContent = q.title;
+                document.getElementById('questionContent').innerHTML = q.content || '<p class="text-muted">暂无内容，请点击下方链接查看原文</p>';
+                document.getElementById('questionUrl').href = q.originalUrl || '#';
+                questionModal.show();
+            }
+        }
+        
+        async function deleteQuestion(id) {
+            if (!confirm('确定要删除这道题目吗？')) return;
+            
+            const res = await api.delete(`/api/question/${id}`);
+            if (res.code === 200) {
+                showToast('删除成功');
+                loadQuestions();
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+        
+        // 查看语雀文档（在本系统内打开）
+        async function viewYuqueDoc(user, repo, slug) {
+            // 构建语雀URL
+            const yuqueUrl = `https://www.yuque.com/${user}/${repo}/${slug}`;
+            
+            // 先显示加载状态，更新标题为"加载中..."
+            document.getElementById('questionTitle').textContent = '加载中...';
+            document.getElementById('questionContent').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-3 text-muted">正在加载内容...</p></div>';
+            document.getElementById('questionUrl').href = yuqueUrl;
+            
+            try {
+                // 调用后端API获取文档内容
+                const res = await api.get(`/api/question/fetch-yuque?url=${encodeURIComponent(yuqueUrl)}`);
+                if (res.code === 200 && res.data) {
+                    // 更新标题和内容
+                    document.getElementById('questionTitle').textContent = res.data.title || '语雀文档';
+                    document.getElementById('questionContent').innerHTML = res.data.content || '<p class="text-muted">暂无内容</p>';
+                    document.getElementById('questionUrl').href = res.data.originalUrl || yuqueUrl;
+                    
+                    // 如果返回了ID，说明是数据库中的文档
+                    if (res.data.id) {
+                        console.log('从数据库加载文档: id=' + res.data.id);
+                    }
+                } else {
+                    document.getElementById('questionTitle').textContent = '加载失败';
+                    document.getElementById('questionContent').innerHTML = `
+                        <div class="alert alert-warning">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            无法加载内容，请<a href="${yuqueUrl}" target="_blank" class="alert-link">点击查看原文</a>
+                        </div>`;
+                }
+            } catch (e) {
+                document.getElementById('questionTitle').textContent = '加载失败';
+                document.getElementById('questionContent').innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-x-circle me-2"></i>
+                        加载失败: ${e.message}
+                    </div>
+                    <p><a href="${yuqueUrl}" target="_blank" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>点击查看原文
+                    </a></p>`;
+            }
+        }
+        
+        // 加载SMTP配置列表
+        async function loadSmtpConfigs() {
+            const res = await api.get('/api/email-config/list');
+            if (res.code === 200 && res.data) {
+                const select = document.getElementById('pushSmtpConfig');
+                select.innerHTML = '<option value="">使用默认配置</option>';
+                res.data.forEach(c => {
+                    const name = c.configName || c.smtpUser;
+                    select.innerHTML += `<option value="${c.id}">${name}</option>`;
+                });
+            }
+        }
+        
+        // 显示推送模态框
+        function showPushModal(questionId, title) {
+            currentPushQuestionId = questionId;
+            document.getElementById('pushQuestionTitle').textContent = title;
+            document.getElementById('pushToEmail').value = '';
+            pushModal.show();
+        }
+        
+        // 发送推送
+        async function sendPush() {
+            if (!currentPushQuestionId) {
+                showToast('请选择要推送的题目', 'warning');
+                return;
+            }
+            
+            // 处理多邮箱输入
+            const emailText = document.getElementById('pushToEmail').value;
+            const email = emailText
+                .split(/[\n,]/)
+                .map(e => e.trim())
+                .filter(e => e && e.includes('@'))
+                .join(',');
+            const smtpConfigId = document.getElementById('pushSmtpConfig').value;
+            
+            pushModal.hide();
+            showToast('正在发送...', 'info');
+            
+            const res = await api.post('/api/push/send-now', {
+                questionId: currentPushQuestionId,
+                email: email || null,
+                smtpConfigId: smtpConfigId || null
+            });
+            
+            if (res.code === 200) {
+                showToast(res.data || '推送成功');
+                loadQuestions(); // 刷新列表更新推送次数
+            } else {
+                showToast(res.message || '推送失败', 'danger');
+            }
+        }
+        
+        // JS字符串转义（用于在HTML属性中安全使用）
+        function escapeJs(str) {
+            if (!str) return '';
+            return str.replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, ' ');
+        }
+    </script>
+</body>
+</html>

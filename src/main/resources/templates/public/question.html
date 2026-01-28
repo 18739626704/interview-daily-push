@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${question?.title ?: title ?: '面试题查看'}">面试题查看</title>
+    <link th:href="@{/webjars/bootstrap/5.3.2/css/bootstrap.min.css}" rel="stylesheet">
+    <link th:href="@{/webjars/bootstrap-icons/1.11.1/font/bootstrap-icons.css}" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+        }
+        
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: #f4f4f5;
+            min-height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        
+        .header h1 {
+            margin: 0;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px 15px;
+        }
+        
+        .question-card {
+            background: white;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        
+        .question-title {
+            padding: 20px;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .question-title h2 {
+            margin: 0 0 12px 0;
+            font-size: 20px;
+            font-weight: 600;
+            color: #1e293b;
+            line-height: 1.5;
+        }
+        
+        .question-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+        
+        .question-meta .badge {
+            font-size: 12px;
+            font-weight: 500;
+            padding: 4px 10px;
+        }
+        
+        .question-content {
+            padding: 20px;
+            color: #374151;
+            font-size: 15px;
+            line-height: 1.8;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        
+        .question-content h1,
+        .question-content h2,
+        .question-content h3 {
+            color: #1e293b;
+            margin-top: 24px;
+            margin-bottom: 12px;
+        }
+        
+        .question-content h1 { font-size: 22px; }
+        .question-content h2 { font-size: 20px; }
+        .question-content h3 { font-size: 18px; }
+        
+        .question-content p {
+            margin: 12px 0;
+        }
+        
+        .question-content pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 16px;
+            border-radius: 8px;
+            overflow-x: auto;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .question-content code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 14px;
+            color: #7c3aed;
+        }
+        
+        .question-content pre code {
+            background: transparent;
+            padding: 0;
+            color: inherit;
+        }
+        
+        .question-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            font-size: 14px;
+            border: 1px solid #d1d5db;
+        }
+        
+        .question-content th,
+        .question-content td {
+            border: 1px solid #d1d5db;
+            padding: 10px 12px;
+            text-align: left;
+        }
+        
+        .question-content th {
+            background: #f3f4f6;
+            font-weight: 600;
+            color: #374151;
+        }
+        
+        .question-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 12px 0;
+        }
+        
+        .question-content a {
+            color: var(--primary);
+            text-decoration: none;
+        }
+        
+        .question-content a:hover {
+            text-decoration: underline;
+        }
+        
+        .question-content ul,
+        .question-content ol {
+            margin: 12px 0;
+            padding-left: 24px;
+        }
+        
+        .question-content li {
+            margin: 6px 0;
+            line-height: 1.6;
+        }
+        
+        .question-content blockquote {
+            border-left: 4px solid var(--primary);
+            margin: 16px 0;
+            padding: 12px 16px;
+            background: #f8fafc;
+            color: #64748b;
+        }
+        
+        .question-footer {
+            padding: 15px 20px;
+            background: #f8fafc;
+            border-top: 1px solid #e5e7eb;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .view-original {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--primary);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 14px;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+        
+        .view-original:hover {
+            background: var(--primary-dark);
+            color: white;
+        }
+        
+        .stats {
+            color: #64748b;
+            font-size: 13px;
+        }
+        
+        .stats span {
+            margin-right: 15px;
+        }
+        
+        .no-content {
+            text-align: center;
+            padding: 40px 20px;
+            color: #64748b;
+        }
+        
+        .no-content i {
+            font-size: 48px;
+            color: #cbd5e1;
+            margin-bottom: 15px;
+        }
+        
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #9ca3af;
+            font-size: 12px;
+        }
+        
+        /* 内部链接样式 */
+        .internal-link {
+            color: var(--primary);
+            cursor: pointer;
+        }
+        
+        .internal-link:hover {
+            text-decoration: underline;
+        }
+        
+        /* 移动端优化 */
+        @media (max-width: 640px) {
+            .container {
+                padding: 15px 10px;
+            }
+            
+            .question-title h2 {
+                font-size: 18px;
+            }
+            
+            .question-content {
+                padding: 15px;
+                font-size: 14px;
+            }
+            
+            .question-footer {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .view-original {
+                justify-content: center;
+            }
+            
+            .stats {
+                text-align: center;
+            }
+        }
+        
+        /* Markdown 样式 */
+        .markdown-body {
+            line-height: 1.8;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="bi bi-journal-code me-2"></i>面试题库</h1>
+    </div>
+    
+    <div class="container">
+        <div class="question-card">
+            <!-- 标题区域 -->
+            <div class="question-title">
+                <h2 th:text="${question?.title ?: title ?: '未知标题'}">题目标题</h2>
+                <div class="question-meta">
+                    <span class="badge bg-secondary" th:if="${question?.sourceName}" th:text="${question.sourceName}">来源</span>
+                    <span class="badge" style="background: #ede9fe; color: #7c3aed;" th:if="${question?.categoryName}" th:text="${question.categoryName}">分类</span>
+                </div>
+            </div>
+            
+            <!-- 内容区域 -->
+            <div class="question-content">
+                <!-- 优先显示 question.content -->
+                <div th:if="${question != null && question.content != null && !question.content.isEmpty()}" th:utext="${question.content}" class="markdown-body"></div>
+                <!-- 其次显示单独传入的 content（用于 /view/yuque 路由） -->
+                <div th:if="${(question == null || question.content == null || question.content.isEmpty()) && content != null && !content.isEmpty()}" th:utext="${content}" class="markdown-body"></div>
+                <!-- 都没有内容时显示提示 -->
+                <div th:if="${(question == null || question.content == null || question.content.isEmpty()) && (content == null || content.isEmpty())}" class="no-content">
+                    <i class="bi bi-file-text"></i>
+                    <p>暂无详细内容</p>
+                    <p class="small" th:if="${question?.originalUrl != null || originalUrl != null}">请点击下方按钮查看原文</p>
+                </div>
+            </div>
+            
+            <!-- 底部区域 -->
+            <div class="question-footer">
+                <div class="stats" th:if="${question != null}">
+                    <span><i class="bi bi-eye me-1"></i><span th:text="${question.viewCount ?: 0}">0</span> 次查看</span>
+                    <span><i class="bi bi-send me-1"></i><span th:text="${question.pushCount ?: 0}">0</span> 次推送</span>
+                </div>
+                <a th:if="${question?.originalUrl != null || originalUrl != null}" 
+                   th:href="${question?.originalUrl ?: originalUrl}" 
+                   target="_blank" 
+                   class="view-original">
+                    <i class="bi bi-box-arrow-up-right"></i>
+                    查看原文
+                </a>
+            </div>
+        </div>
+        
+        <div class="footer">
+            面试题库推送系统
+        </div>
+    </div>
+    
+    <script th:src="@{/webjars/bootstrap/5.3.2/js/bootstrap.bundle.min.js}"></script>
+    <script th:inline="javascript">
+        // 处理语雀文档链接跳转（供 processYuqueLinks 生成的 onclick 调用）
+        function viewYuqueDoc(user, repo, slug) {
+            const url = 'https://www.yuque.com/' + user + '/' + repo + '/' + slug;
+            window.location.href = '/view/yuque?url=' + encodeURIComponent(url);
+        }
+        
+        // 处理内部链接点击
+        document.addEventListener('DOMContentLoaded', function() {
+            // 处理普通语雀链接（href 包含 yuque.com 的链接）
+            document.querySelectorAll('a[href*="yuque.com"]').forEach(function(link) {
+                const href = link.getAttribute('href');
+                if (href && href.includes('yuque.com')) {
+                    link.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        // 跳转到公开查看页面
+                        window.location.href = '/view/yuque?url=' + encodeURIComponent(href);
+                    });
+                }
+            });
+            
+            // 处理已转换的语雀链接（带有 data-original-url 属性的链接）
+            document.querySelectorAll('a[data-original-url*="yuque.com"]').forEach(function(link) {
+                const originalUrl = link.getAttribute('data-original-url');
+                if (originalUrl) {
+                    // 移除 onclick，改用事件监听
+                    link.removeAttribute('onclick');
+                    link.setAttribute('href', '#');
+                    link.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        window.location.href = '/view/yuque?url=' + encodeURIComponent(originalUrl);
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

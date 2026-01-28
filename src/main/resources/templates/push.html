@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('题目推送')}"></head>
+<body>
+    <nav th:replace="~{fragments/layout :: sidebar(${currentPage})}"></nav>
+    
+    <div class="main-content">
+        <div th:replace="~{fragments/layout :: topbar('题目推送')}"></div>
+        
+        <!-- 推送统计 -->
+        <div class="row g-4 mb-4">
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon green">
+                        <i class="bi bi-collection"></i>
+                    </div>
+                    <div>
+                        <div class="stat-value" id="totalQuestions">0</div>
+                        <div class="stat-label">可推送题目</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon blue">
+                        <i class="bi bi-bar-chart"></i>
+                    </div>
+                    <div>
+                        <div class="stat-value" id="currentProgress">0</div>
+                        <div class="stat-label">当前进度</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="stat-card">
+                    <div class="stat-icon purple">
+                        <i class="bi bi-shuffle"></i>
+                    </div>
+                    <div>
+                        <div class="stat-value" id="pushMode">顺序</div>
+                        <div class="stat-label">推送模式</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 题目卡片 -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-lightbulb me-2"></i>当前题目</span>
+                <div>
+                    <button class="btn btn-outline-secondary btn-sm me-2" onclick="resetProgress()">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>重置进度
+                    </button>
+                    <a href="/config" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-gear me-1"></i>推送配置
+                    </a>
+                </div>
+            </div>
+            <div class="card-body" id="questionCard">
+                <div class="text-center py-5">
+                    <i class="bi bi-arrow-right-circle" style="font-size: 80px; color: #cbd5e1;"></i>
+                    <p class="text-muted mt-3 mb-0">点击下方按钮获取题目</p>
+                </div>
+            </div>
+            <div class="card-footer text-center py-4" style="background: #f8fafc;">
+                <button class="btn btn-primary btn-lg px-5 me-3" onclick="getNextQuestion()">
+                    <i class="bi bi-skip-forward me-2"></i>下一题
+                </button>
+                <button class="btn btn-success btn-lg px-4" onclick="showSendModal()" id="sendNowBtn" style="display: none;">
+                    <i class="bi bi-envelope me-2"></i>立即推送到邮箱
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 立即推送模态框 -->
+    <div class="modal fade" id="sendModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-envelope me-2"></i>立即推送到邮箱</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">接收邮箱 <small class="text-muted">（支持多个，逗号或换行分隔）</small></label>
+                        <textarea class="form-control" id="sendToEmail" rows="3" placeholder="email1@example.com&#10;email2@example.com"></textarea>
+                        <small class="text-muted">留空则使用推送配置中的邮箱列表</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">发送配置</label>
+                        <select class="form-select" id="sendSmtpConfig">
+                            <option value="">使用默认配置</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="button" class="btn btn-success" onclick="sendNow()">
+                        <i class="bi bi-send me-1"></i>发送
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div th:replace="~{fragments/layout :: scripts}"></div>
+    <style>
+        .question-title {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 1.5rem;
+            padding-bottom: 1rem;
+            border-bottom: 2px solid #e2e8f0;
+        }
+        
+        .question-content {
+            font-size: 1rem;
+            line-height: 2;
+            color: #475569;
+        }
+        
+        .question-content pre {
+            background: #1e293b;
+            color: #e2e8f0;
+            padding: 1rem;
+            border-radius: 12px;
+            overflow-x: auto;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        
+        .question-content pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+            font-size: inherit;
+        }
+        
+        .question-content code {
+            background: #f1f5f9;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.9em;
+            color: #7c3aed;
+        }
+        
+        .question-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            font-size: 14px;
+        }
+        
+        .question-content th,
+        .question-content td {
+            border: 1px solid #d1d5db;
+            padding: 10px 12px;
+            text-align: left;
+        }
+        
+        .question-content th {
+            background: #f3f4f6;
+            font-weight: 600;
+            color: #374151;
+        }
+        
+        .question-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #e2e8f0;
+        }
+        
+        .question-meta .badge {
+            font-size: 13px;
+            padding: 8px 14px;
+        }
+    </style>
+    <script>
+        let currentQuestion = null;
+        let sendModal = null;
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            loadStats();
+            loadSmtpConfigs();
+            sendModal = new bootstrap.Modal(document.getElementById('sendModal'));
+        });
+        
+        async function loadStats() {
+            const res = await api.get('/api/push/stats');
+            if (res.code === 200) {
+                document.getElementById('totalQuestions').textContent = res.data.total;
+                document.getElementById('currentProgress').textContent = res.data.currentIndex;
+                document.getElementById('pushMode').textContent = res.data.pushMode === 'random' ? '随机' : '顺序';
+            }
+        }
+        
+        async function loadSmtpConfigs() {
+            const res = await api.get('/api/email-config/list');
+            if (res.code === 200 && res.data && res.data.length > 0) {
+                const select = document.getElementById('sendSmtpConfig');
+                select.innerHTML = '<option value="">使用默认配置</option>';
+                res.data.forEach(c => {
+                    const name = c.configName || c.smtpUser;
+                    select.innerHTML += `<option value="${c.id}">${name}</option>`;
+                });
+            }
+        }
+        
+        async function getNextQuestion() {
+            const res = await api.get('/api/push/next');
+            if (res.code === 200) {
+                currentQuestion = res.data;
+                renderQuestion(res.data);
+                loadStats();
+                // 显示立即推送按钮
+                document.getElementById('sendNowBtn').style.display = 'inline-block';
+            } else {
+                currentQuestion = null;
+                document.getElementById('sendNowBtn').style.display = 'none';
+                document.getElementById('questionCard').innerHTML = `
+                    <div class="text-center py-5">
+                        <i class="bi bi-exclamation-circle" style="font-size: 80px; color: #fbbf24;"></i>
+                        <p class="text-muted mt-3">${res.message}</p>
+                        <div class="mt-4">
+                            <a href="/source" class="btn btn-primary me-2">添加题库</a>
+                            <a href="/config" class="btn btn-outline-primary">配置推送</a>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+        
+        function renderQuestion(q) {
+            const content = q.content || '<p class="text-muted">暂无详细内容，请点击下方链接查看原文</p>';
+            
+            document.getElementById('questionCard').innerHTML = `
+                <h2 class="question-title">${q.title}</h2>
+                <div class="question-content">${content}</div>
+                <div class="question-meta">
+                    <span class="badge bg-secondary">${q.sourceName || '未知来源'}</span>
+                    <span class="badge badge-info">${q.categoryName || '未分类'}</span>
+                    <span class="badge" style="background: #f1f5f9; color: #64748b;">
+                        <i class="bi bi-eye me-1"></i>${q.viewCount || 0} 次查看
+                    </span>
+                    <span class="badge" style="background: #f1f5f9; color: #64748b;">
+                        <i class="bi bi-send me-1"></i>${q.pushCount || 0} 次推送
+                    </span>
+                    ${q.originalUrl ? `<a href="${q.originalUrl}" target="_blank" class="badge text-decoration-none" style="background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white;">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>查看原文
+                    </a>` : ''}
+                </div>
+            `;
+        }
+        
+        function showSendModal() {
+            if (!currentQuestion) {
+                showToast('请先获取题目', 'warning');
+                return;
+            }
+            sendModal.show();
+        }
+        
+        async function sendNow() {
+            if (!currentQuestion) {
+                showToast('请先获取题目', 'warning');
+                return;
+            }
+            
+            // 处理多邮箱输入（支持换行和逗号分隔）
+            const emailText = document.getElementById('sendToEmail').value;
+            const email = emailText
+                .split(/[\n,]/)
+                .map(e => e.trim())
+                .filter(e => e && e.includes('@'))
+                .join(',');
+            const smtpConfigId = document.getElementById('sendSmtpConfig').value;
+            
+            sendModal.hide();
+            showToast('正在发送...', 'info');
+            
+            const res = await api.post('/api/push/send-now', {
+                questionId: currentQuestion.id,
+                email: email || null,
+                smtpConfigId: smtpConfigId || null
+            });
+            
+            if (res.code === 200) {
+                showToast('推送成功！请查收邮件');
+                // 更新推送次数显示
+                if (currentQuestion) {
+                    currentQuestion.pushCount = (currentQuestion.pushCount || 0) + 1;
+                    renderQuestion(currentQuestion);
+                }
+            } else {
+                showToast(res.message, 'danger');
+            }
+        }
+        
+        async function resetProgress() {
+            if (!confirm('确定要重置推送进度吗？将从第一题重新开始。')) return;
+            
+            const res = await api.post('/api/push/reset', {});
+            if (res.code === 200) {
+                showToast('进度已重置');
+                loadStats();
+                currentQuestion = null;
+                document.getElementById('sendNowBtn').style.display = 'none';
+                document.getElementById('questionCard').innerHTML = `
+                    <div class="text-center py-5">
+                        <i class="bi bi-arrow-right-circle" style="font-size: 80px; color: #cbd5e1;"></i>
+                        <p class="text-muted mt-3 mb-0">进度已重置，点击下方按钮获取题目</p>
+                    </div>
+                `;
+            }
+        }
+    </script>
+</body>
+</html>
